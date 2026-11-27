@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelling Star</title>
+<style>
+  :root{
+    --ink:#2b2350; --muted:#6b6490; --card:#ffffff;
+    --blue:#4f8cff; --blue-d:#2f68d8;
+    --green:#2fbf71; --green-d:#1f9455;
+    --orange:#ff9f43; --orange-d:#d97a1f;
+    --purple:#8a5cff; --purple-d:#6638d8;
+    --pink:#ff6fa5; --pink-d:#d94a80;
+    --ok-bg:#d9f7e6; --ok-ink:#16804a;
+    --fix-bg:#ffe6c7; --fix-ink:#b85600;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:"Comic Neue","Nunito","Comic Sans MS","Chalkboard SE","Segoe UI",sans-serif;
+    color:var(--ink);
+    background:linear-gradient(160deg,#fff3c4 0%,#ffd6e7 55%,#d7e8ff 100%);
+    background-attachment:fixed;
+    min-height:100vh;
+    -webkit-tap-highlight-color:transparent;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;touch-action:manipulation;color:inherit}
+  .hidden{display:none !important}
+  .app{max-width:920px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:56px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:#fff;border-radius:999px;padding:8px 18px;font-size:26px;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.08);transition:transform .2s}
+  .stat.bump{transform:scale(1.25)}
+  .right{display:flex;gap:10px;margin-left:auto}
+  .iconbtn{background:#fff;border-radius:50%;width:56px;height:56px;font-size:26px;box-shadow:0 3px 0 rgba(0,0,0,.1);display:inline-flex;align-items:center;justify-content:center}
+  .iconbtn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.1)}
+
+  /* card + screens */
+  .card{background:var(--card);border-radius:32px;padding:28px 20px;box-shadow:0 8px 0 rgba(0,0,0,.07);margin-top:16px;flex:1}
+  .screen{display:none;flex-direction:column;align-items:center;gap:22px;text-align:center}
+  .screen.active{display:flex}
+  h1{font-size:54px;margin:10px 0 0}
+  .sub{font-size:30px;color:var(--muted);margin:0}
+  .row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+
+  /* big buttons */
+  .big{font-size:32px;font-weight:bold;padding:18px 30px;border-radius:26px;color:#fff;min-height:76px;transition:transform .08s}
+  .big:active{transform:translateY(4px)}
+  .blue{background:var(--blue);box-shadow:0 6px 0 var(--blue-d)}
+  .green{background:var(--green);box-shadow:0 6px 0 var(--green-d)}
+  .orange{background:var(--orange);box-shadow:0 6px 0 var(--orange-d)}
+  .purple{background:var(--purple);box-shadow:0 6px 0 var(--purple-d)}
+  .pink{background:var(--pink);box-shadow:0 6px 0 var(--pink-d)}
+  .level{font-size:38px;padding:26px 34px;min-width:240px}
+
+  /* spelling */
+  .hint{font-size:44px}
+  .tries{font-size:34px;letter-spacing:6px;min-height:44px}
+  .tries .used{opacity:.2}
+  #answer{
+    font-family:inherit;font-size:60px;font-weight:bold;text-align:center;letter-spacing:4px;
+    width:100%;max-width:560px;padding:14px 18px;border-radius:24px;
+    border:5px solid #cfc6ff;outline:none;color:var(--ink);background:#faf8ff;
+  }
+  #answer:focus{border-color:var(--purple)}
+  #answer:disabled{background:#f1fbf5;border-color:var(--green)}
+  .feedback{font-size:36px;font-weight:bold;min-height:46px}
+  .feedback.good{color:var(--green-d)}
+  .feedback.try{color:var(--orange-d)}
+  .reveal{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .tile{font-size:56px;font-weight:bold;min-width:56px;padding:4px 10px;border-radius:14px}
+  .tile.ok{background:var(--ok-bg);color:var(--ok-ink)}
+  .tile.fix{background:var(--fix-bg);color:var(--fix-ink);border-bottom:6px solid var(--orange)}
+
+  /* scramble */
+  .built{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:90px;width:100%;
+    padding:16px;border-radius:24px;background:#f4f1ff;border:4px dashed #cfc6ff}
+  .pool{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;width:100%}
+  .bubble{font-size:30px;font-weight:bold;padding:12px 22px;border-radius:999px;color:#fff;min-height:60px;
+    box-shadow:0 5px 0 rgba(0,0,0,.18);transition:transform .08s}
+  .bubble:active{transform:translateY(3px)}
+  .bubble.ghost{visibility:hidden}
+  .slot{min-width:70px;height:60px;border-radius:999px;border:3px dashed #cfc6ff}
+  .c0{background:#ff6fa5}.c1{background:#4f8cff}.c2{background:#2fbf71}.c3{background:#ff9f43}
+  .c4{background:#8a5cff}.c5{background:#12b5c9}.c6{background:#e8566c}.c7{background:#7cb518}
+  .bubble.wrong{animation:shake .4s;outline:4px solid var(--orange)}
+  .endpunct{font-size:44px;font-weight:bold;align-self:flex-end;margin-left:-4px}
+  .built.solved{border-color:var(--green);background:#eafbf1}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+
+  /* confetti */
+  .conf{position:fixed;top:-60px;pointer-events:none;z-index:60;animation-name:fall;animation-timing-function:linear;animation-fill-mode:forwards}
+  @keyframes fall{to{transform:translateY(115vh) rotate(540deg)}}
+  .pop{animation:pop .5s}
+  @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+
+  /* parent modal */
+  .modal{position:fixed;inset:0;background:rgba(30,20,60,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40}
+  .sheet{background:#fff;border-radius:24px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:24px;position:relative;font-size:20px}
+  .sheet h2{margin:0 0 8px;font-size:30px}
+  .sheet h3{margin:20px 0 6px;font-size:22px}
+  .muted{color:var(--muted);font-size:17px;margin:4px 0 10px}
+  .close{position:absolute;top:14px;right:14px;width:48px;height:48px;font-size:22px;background:#f2f0fa}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:#fff1e0;color:#8a4300;border-radius:999px;padding:6px 14px;font-weight:bold}
+  .chip small{font-weight:normal;opacity:.8}
+  .small-btn{font-size:18px;font-weight:bold;padding:10px 16px;border-radius:12px;background:#ece8ff}
+  .danger{background:#ffe1e1;color:#b42318}
+  select,input[type=range]{font-family:inherit;font-size:18px;max-width:100%}
+  select{padding:8px;border-radius:10px;border:2px solid #ddd;width:100%;margin-bottom:8px}
+  .warn{background:#fff4d6;border-radius:16px;padding:12px 16px;font-size:20px}
+
+  @media (max-width:600px){
+    h1{font-size:40px}
+    .big{font-size:26px;padding:14px 22px}
+    .level{font-size:30px;min-width:200px}
+    #answer{font-size:44px}
+    .tile{font-size:40px;min-width:40px}
+    .bubble{font-size:24px;padding:10px 16px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="stats hidden" id="gameBar">
+      <div class="stat" id="starStat" title="Stars">⭐ <span id="stars">0</span></div>
+      <div class="stat" title="Words practiced">📝 <span id="done">0</span></div>
+    </div>
+    <div class="right">
+      <button class="iconbtn hidden" id="homeBtn" aria-label="Home">🏠</button>
+      <button class="iconbtn" id="gearBtn" aria-label="Parent settings">⚙️</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <!-- START -->
+    <section class="screen active" id="start">
+      <h1>🌟 Spelling Star 🌟</h1>
+      <p class="sub">Pick your level!</p>
+      <div class="row">
+        <button class="big level blue" data-level="2">📘 2nd grade</button>
+        <button class="big level green" data-level="3">📗 3rd grade</button>
+        <button class="big level pink" data-level="mix">🌈 Mix</button>
+      </div>
+      <div class="warn hidden" id="noSpeech">⚠️ This browser can't talk. Please open this file in Chrome or Edge.</div>
+    </section>
+
+    <!-- SPELL -->
+    <section class="screen" id="spell">
+      <div class="hint">👂 ➜ ✏️</div>
+      <div class="row">
+        <button class="big blue" id="hearBtn">🔊 Hear it again</button>
+        <button class="big purple" id="slowBtn">🐢 Slow</button>
+        <button class="big pink" id="sentenceBtn">📖 Sentence</button>
+      </div>
+      <div class="tries" id="tries"></div>
+      <input id="answer" type="text" inputmode="text" autocomplete="off" autocorrect="off"
+             autocapitalize="none" spellcheck="false" maxlength="20" aria-label="Type the word">
+      <button class="big green" id="checkBtn">✅ Check</button>
+      <div class="feedback" id="feedback"></div>
+      <div class="reveal" id="reveal"></div>
+      <button class="big orange hidden" id="toScramble">➡️ Next</button>
+    </section>
+
+    <!-- SCRAMBLE -->
+    <section class="screen" id="scramble">
+      <div class="hint">🧩</div>
+      <p class="sub">Put the words in order to make a sentence.</p>
+      <button class="big blue" id="hearSentence">🔊 Hear the sentence</button>
+      <div class="built" id="built"></div>
+      <div class="pool" id="pool"></div>
+      <div class="feedback" id="sfeedback"></div>
+      <button class="big orange hidden" id="nextBtn">➡️ Next word</button>
+    </section>
+  </div>
+</div>
+
+<!-- PARENT -->
+<div class="modal hidden" id="parent">
+  <div class="sheet" role="dialog" aria-label="Parent corner">
+    <button class="iconbtn close" id="closeParent" aria-label="Close">✖️</button>
+    <h2>⚙️ Parent corner</h2>
+    <p class="muted" id="sessionInfo"></p>
+
+    <h3>Tricky words</h3>
+    <p class="muted">Missed words come back more often. A word leaves this list after it's spelled right on the first try twice in a row.</p>
+    <div class="chips" id="trickyList"></div>
+
+    <h3>Voice</h3>
+    <select id="voiceSel"></select>
+    <button class="small-btn" id="testVoice">▶ Test voice</button>
+    <p class="muted">Tip: in Microsoft Edge, voices with "Natural" in the name sound the most human.</p>
+
+    <h3>Talking speed</h3>
+    <input type="range" id="rate" min="0.6" max="1.1" step="0.05"> <span id="rateVal"></span>
+
+    <h3>Reset</h3>
+    <button class="small-btn danger" id="resetBtn">Reset all progress</button>
+  </div>
+</div>
+
+<script>
+/* ===================== WORD LISTS ===================== */
+const RAW2 = `
+always|I always brush my teeth at night.
+around|The dog ran around the big tree.
+because|I wore a coat because it was cold.
+been|I have been to the zoo twice.
+before|Wash your hands before you eat lunch.
+best|You are my best friend ever.
+both|We both like to eat pizza.
+buy|Mom will buy milk at the store.
+call|Please call me when you get home.
+cold|The snow felt cold on my nose.
+does|Does your cat like to play?
+don't|I don't like to eat beans.
+fast|The red car goes very fast.
+first|I was first in line today.
+five|I have five fingers on my hand.
+found|I found my lost shoe under the bed.
+gave|Grandma gave me a big hug.
+goes|The bus goes to my school.
+green|The frog is small and green.
+its|The bird flapped its little wings.
+made|Dad made pancakes for breakfast.
+many|How many apples are in the box?
+off|Please turn off the light.
+or|Do you want milk or juice?
+pull|Pull the door to open it.
+read|I like to read books with Dad.
+right|Raise your right hand up high.
+sing|We sing songs in music class.
+sit|Please sit down on the rug.
+sleep|My puppy likes to sleep all day.
+tell|Can you tell me a funny joke?
+their|The kids rode their bikes to the park.
+these|These cookies taste very yummy to me.
+those|Can I have one of those grapes?
+upon|Once upon a time there was a king.
+us|Mom took us to the beach.
+use|We use a pencil to write.
+very|The baby elephant is very cute.
+wash|Help me wash the dirty dishes.
+which|Which hat do you like best?
+why|Why is the sky so blue?
+wish|I wish I could fly like a bird.
+work|My dad goes to work every day.
+would|Would you like to play with me?
+write|I can write my name very neatly.
+your|Is this your red backpack?
+after|We play outside after school.
+again|Can we read that story again?
+any|Do you have any snacks today?
+could|I could hear the birds singing.
+every|I eat an apple every day.
+fly|Birds fly high in the sky.
+from|I got a letter from Grandpa.
+give|Please give the ball to me.
+going|We are going to the park.
+know|I know how to tie my shoes.
+live|I live in a yellow house.
+once|I rode a horse once last summer.
+open|Please open the window for me.
+over|The cow jumped over the moon.
+put|Put your toys back in the box.
+round|The ball is round like the sun.
+some|Can I have some more juice?
+stop|We stop when the light is red.
+take|Take your coat when you go out.
+thank|I thank my teacher every day.
+them|I gave them some of my cookies.
+then|First we eat, then we play.
+think|I think it will rain today.
+walk|We walk our dog after dinner.
+were|We were happy to see snow.
+when|Call me when you are ready.
+friend|My friend and I play tag.
+school|I ride the bus to school.
+house|Our house has a red door.
+people|Many people came to the party.
+little|The little kitten drank some milk.
+water|Fish swim in the cool water.
+mother|My mother reads to me at night.
+father|My father can fix my bike.
+brother|My brother is two years old.
+sister|My sister likes to dance.
+family|My family eats dinner together.
+animal|A tiger is a big wild animal.
+story|Tell me a story about dragons.
+morning|I eat cereal every morning.
+night|The stars shine bright at night.
+said|She said hello to the new kid.
+there|Put the box over there, please.
+they|They went to the park to play.
+what|What is your favorite color?
+where|Where did you put my shoes?
+who|Who wants to play a game?
+want|I want a puppy for my birthday.
+come|Can you come to my party?
+came|Grandma came to visit us today.
+have|I have a new red bike.
+like|I like to eat strawberries.
+look|Look at that big rainbow.
+make|Let's make a card for Mom.
+play|We play soccer in the park.
+ride|I ride my bike to the park.
+saw|I saw a deer in the woods.
+say|What did you say to me?
+she|She has a pink jump rope.
+soon|We will eat lunch very soon.
+that|That is a very big dog.
+this|This is my favorite book.
+under|The cat is under the table.
+was|The movie was really funny.
+went|We went to see the fireworks.
+white|The snow is soft and white.
+will|I will help you clean up.
+with|Come and play with me.
+yes|Yes, I would love some cake.
+away|The bird flew far away.
+down|The kids slid down the slide.
+funny|The clown has a funny red nose.
+help|Can you help me find my cat?
+jump|Frogs can jump very high.
+here|Come here and see this bug.
+yellow|The sun is big and yellow.
+black|My cat has soft black fur.
+brown|The bear has thick brown fur.
+pretty|She picked a pretty purple flower.
+please|Please pass me the salt.
+eat|We eat lunch at noon.
+good|This soup tastes really good.
+new|I got new shoes for school.
+now|It is time to go now.
+our|Our class has a pet fish.
+out|Let's go out and play.
+ran|The dog ran after the ball.
+too|Can I come to the park too?
+well|You did very well on your test.
+into|The frog jumped into the pond.
+must|We must be quiet in the library.
+ask|Ask your teacher if you need help.
+just|I just finished my homework.
+let|Let me help you with that.
+how|How old are you now?
+old|My shoes are old and worn.
+had|We had fun at the fair.
+has|My dog has a long tail.
+her|Her hat is blue and yellow.
+him|I gave him a birthday present.
+his|He lost his blue mitten.
+may|May I have a glass of water?
+of|I ate a slice of pizza.
+all|We ate all of the cookies.
+ate|I ate a big bowl of soup.
+be|I want to be a doctor.
+four|My little brother is four years old.
+two|I have two pet goldfish.
+three|The cat had three tiny kittens.
+one|I have one big brother.
+get|Can I get a drink of water?
+other|Hold the other end of the rope.
+time|It is time for bed now.
+word|Can you spell this word?
+day|It is a sunny day outside.
+number|Seven is my lucky number.
+way|This is the way to school.
+find|Help me find my lost sock.
+more|Can I have more grapes please?
+part|I ate part of the sandwich.
+place|This is a nice place to sit.
+year|I am eight years old this year.
+back|Put the book back on the shelf.
+name|My name is on my backpack.
+great|We had a great time at camp.
+through|The train went through the tunnel.
+line|Please stand in a straight line.
+boy|The boy kicked the ball far.
+same|We have the same shoes.
+follow|Follow me to the playground.
+air|Birds fly through the air.
+also|I also like to draw.
+home|We went home after school.
+hand|Hold my hand when we cross.
+picture|I drew a picture of my dog.
+letter|I wrote a letter to Grandma.
+answer|I know the answer to that.
+study|We study spelling words every week.
+still|The cat sat very still.
+learn|I want to learn how to swim.
+should|You should wear a hat today.
+world|The world is big and round.
+high|The kite flew high in the sky.
+near|The park is near my house.
+food|My dog loves his food bowl.
+tree|A bird made a nest in the tree.
+city|The city has many tall buildings.
+earth|We live on planet Earth.
+eye|I closed one eye to wink at you.
+thought|I thought it was going to rain.
+head|I wear a helmet on my head.
+few|I have a few coins left.
+while|Wait here while I get my coat.
+along|Sing along with the happy song.
+might|It might snow a lot tomorrow.
+close|Please close the door behind you.
+something|I hear something in the closet.
+seem|You seem very happy this morning.
+next|Who is next in line?
+hard|This puzzle is really hard.
+began|It began to rain after lunch.
+life|A butterfly has a short life.
+`;
+
+const RAW3 = `
+about|This book is about a brave knight.
+better|I feel better after a nap.
+bring|Bring your lunch to school tomorrow.
+carry|Can you carry this heavy bag?
+clean|Please clean up your messy room.
+cut|Mom cut the cake into slices.
+done|I am done with my homework.
+draw|I like to draw pictures of cats.
+drink|I drink milk with my dinner.
+eight|A spider has eight hairy legs.
+fall|Leaves fall from the trees in autumn.
+far|The moon is very far away.
+full|My tummy is full after dinner.
+got|I got a new puppy today.
+grow|Plants need water and sun to grow.
+hold|Hold the puppy very gently.
+hot|The soup is too hot to eat.
+hurt|I hurt my knee at the park.
+if|Wear a coat if it is cold.
+keep|Can I keep this pretty rock?
+kind|Always be kind to your friends.
+laugh|Funny jokes make me laugh.
+light|Turn on the light, please.
+long|The giraffe has a long neck.
+much|Thank you very much for the gift.
+myself|I made this sandwich all by myself.
+never|I never go to bed late.
+only|I only have one dollar left.
+own|I have my own room now.
+pick|Let's pick apples at the farm.
+seven|There are seven days in a week.
+shall|Shall we go for a walk?
+show|Show me your new drawing.
+six|An insect has six legs.
+small|The mouse is very small.
+start|The race will start very soon.
+ten|I can count to ten in Spanish.
+today|Today is my best friend's birthday.
+together|We built a big snowman together.
+try|I will try my very best.
+warm|The blanket keeps me nice and warm.
+already|I already finished my snack.
+another|Can I have another cookie, please?
+beautiful|The sunset was so beautiful.
+believe|I believe you can do it.
+between|I sat between Mom and Dad.
+breakfast|I eat eggs for breakfast.
+build|Let's build a fort with pillows.
+caught|I caught the ball with one hand.
+children|The children played on the swings.
+country|Canada is a very big country.
+different|We all have different favorite colors.
+during|Please be quiet during the movie.
+early|I woke up early this morning.
+easy|This puzzle is very easy.
+enough|Do we have enough chairs for everyone?
+everyone|Everyone clapped at the end of the show.
+favorite|Blue is my favorite color.
+finally|We finally got to the beach.
+heard|I heard a loud clap of thunder.
+important|It is important to eat healthy food.
+interesting|That was an interesting science book.
+knew|I knew the answer right away.
+large|An elephant is a large animal.
+listen|Listen carefully to the teacher.
+minute|Wait one minute, I am coming.
+money|I saved my money in a jar.
+mountain|We hiked up the tall mountain.
+often|We often go swimming in summer.
+outside|Let's go play outside in the sun.
+paper|I folded the paper into a plane.
+question|Raise your hand to ask a question.
+quiet|Please be quiet in the library.
+ready|Are you ready to go to school?
+remember|Remember to brush your teeth tonight.
+second|I came in second in the race.
+sometimes|Sometimes I help Dad cook dinner.
+special|Today is a very special day.
+suddenly|Suddenly the lights went out.
+surprise|We had a surprise party for Mom.
+though|It was sunny, though it was cold.
+tomorrow|We will go to the zoo tomorrow.
+until|Wait until the light turns green.
+usually|I usually walk to school.
+weather|The weather is sunny and warm.
+whole|I ate the whole slice of pizza.
+without|I can ride without training wheels.
+wrong|I took a wrong turn on the trail.
+young|The young puppy loves to play.
+above|The clouds are above the trees.
+across|The duck swam across the pond.
+against|I leaned against the wall.
+almost|It is almost time for lunch.
+afraid|My little sister is afraid of the dark.
+alone|I do not like to be alone.
+among|A hidden egg was among the flowers.
+busy|Mom is busy making dinner.
+certain|Are you certain it is your turn?
+clothes|I put my clothes in the drawer.
+decide|I cannot decide which toy to pick.
+dollar|The candy costs one dollar.
+either|You can pick either the red or blue.
+except|Everyone came except my brother.
+famous|She wants to be a famous singer.
+feel|I feel happy when I play.
+fourth|My sister is in fourth grade.
+group|Our group made a cool poster.
+guess|Can you guess what is in the box?
+happen|What will happen next in the story?
+hour|We played at the park for an hour.
+instead|I had milk instead of juice.
+island|We took a boat to the island.
+journey|The bird made a long journey south.
+kitchen|Dad is cooking in the kitchen.
+knock|Please knock before you come in.
+machine|The washing machine is very loud.
+middle|I sit in the middle of the row.
+neighbor|Our neighbor has a friendly dog.
+ocean|Whales swim in the deep ocean.
+piece|Can I have a piece of cake?
+probably|It will probably rain later today.
+real|Is that a real dinosaur bone?
+reason|What is the reason you are sad?
+science|We grew beans in science class.
+straight|Draw a straight line with a ruler.
+sure|Are you sure you want to go?
+thousand|There are a thousand stars tonight.
+toward|The puppy ran toward the ball.
+trouble|The puppy got into trouble today.
+village|The small village had one store.
+voice|She sang with a lovely voice.
+wonder|I wonder what is for dinner.
+whose|Whose jacket is this on the floor?
+built|We built a tall tower of blocks.
+cousin|My cousin lives in another state.
+library|I borrowed three books from the library.
+present|I wrapped a present for my friend.
+`;
+
+function parseList(raw, grade){
+  return raw.trim().split('\n').map(line => {
+    const [w, s] = line.split('|');
+    return { w: w.trim(), s: s.trim(), g: grade };
+  });
+}
+const WORDS2 = parseList(RAW2, 2);
+const WORDS3 = parseList(RAW3, 3);
+
+/* ===================== MESSAGES ===================== */
+const PRAISE = ["Awesome job!", "You're a spelling star!", "Wow, perfect!", "Super spelling!",
+  "You got it!", "Fantastic!", "Way to go!", "Amazing work!", "You nailed it!", "High five!"];
+const ENCOURAGE = ["So close! Let's try again!", "Good try! Listen one more time.",
+  "Almost! You can do it!", "Nice effort! Try again.", "Keep going, you've got this!"];
+const PRACTICE_OK = ["Great practice!", "Now you know it!", "Super! You learned it!"];
+const SENTENCE_PRAISE = ["You built the sentence!", "Great reading!", "Perfect order!", "Sentence superstar!"];
+
+/* ===================== STORAGE ===================== */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('spellstar_' + k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem('spellstar_' + k, JSON.stringify(v)); } catch(e){} }
+};
+let tricky = store.get('tricky', {});      // word -> { misses, need }
+let recent = store.get('recent', []);      // recently used words, oldest first
+let settings = Object.assign({ voice: '', rate: 0.75 }, store.get('settings', {}));
+if (!settings.v2){                       // one-time update: old default speed 0.85 -> slower 0.75
+  if (settings.rate === 0.85) settings.rate = 0.75;
+  settings.v2 = true; store.set('settings', settings);
+}
+
+/* ===================== HELPERS ===================== */
+const $ = id => document.getElementById(id);
+const rand = arr => arr[Math.floor(Math.random() * arr.length)];
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function norm(s){ return s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/\s+/g, ''); }
+function letters(w){ return w.toUpperCase().split('').map(ch => ch === "'" ? 'apostrophe' : ch).join(', '); }
+
+/* ===================== SPEECH ===================== */
+const synth = window.speechSynthesis || null;
+let voices = [];
+let speakToken = 0;
+
+function loadVoices(){
+  if (!synth) return;
+  voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+  fillVoiceSelect();
+}
+function pickVoice(){
+  if (settings.voice){ const v = voices.find(v => v.name === settings.voice); if (v) return v; }
+  const prefs = [
+    v => /natural/i.test(v.name) && /en-US/i.test(v.lang),
+    v => /Google US English/i.test(v.name),
+    v => /(Aria|Jenny|Zira|Samantha)/i.test(v.name),
+    v => /en-US/i.test(v.lang),
+    v => true
+  ];
+  for (const p of prefs){ const v = voices.find(p); if (v) return v; }
+  return null;
+}
+// parts: strings to speak, or numbers = pause in milliseconds between them
+let currentUtterance = null;   // keep a reference so Chrome doesn't drop the onend event
+function say(parts, rate){
+  if (!synth) return;
+  if (!Array.isArray(parts)) parts = [parts];
+  synth.cancel();
+  const my = ++speakToken;
+  const v = pickVoice();
+  let i = 0;
+  const next = () => {
+    if (my !== speakToken || i >= parts.length) return;
+    const t = parts[i++];
+    if (typeof t === 'number'){ setTimeout(next, t); return; }
+    const u = new SpeechSynthesisUtterance(t);
+    if (v){ u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+    u.rate = rate || settings.rate;
+    u.pitch = 1.05;
+    u.onend = next;
+    currentUtterance = u;
+    synth.resume();
+    synth.speak(u);
+  };
+  setTimeout(next, 80);        // small delay avoids a Chrome bug where speak() right after cancel() is dropped
+}
+
+/* ===================== STATE ===================== */
+const state = { pool: [], current: null, tries: 0, phase: 'start', practice: false,
+  stars: 0, done: 0, target: [], items: [], built: [] };
+
+function showScreen(id){
+  ['start', 'spell', 'scramble'].forEach(s => $(s).classList.toggle('active', s === id));
+  $('gameBar').classList.toggle('hidden', id === 'start');
+  $('homeBtn').classList.toggle('hidden', id === 'start');
+}
+function bumpStars(){
+  state.stars++;
+  $('stars').textContent = state.stars;
+  const el = $('starStat'); el.classList.add('bump'); setTimeout(() => el.classList.remove('bump'), 250);
+}
+function setFeedback(el, text, cls){
+  el.textContent = text; el.className = 'feedback ' + (cls || '');
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+
+/* ===================== WORD PICKING ===================== */
+function pickWord(){
+  const pool = state.pool;
+  const last = recent[recent.length - 1];
+  // Tricky words come back often (but not within the last 5 words)
+  const short = new Set(recent.slice(-5));
+  const trickyCands = pool.filter(x => tricky[x.w] && !short.has(x.w));
+  if (trickyCands.length && Math.random() < 0.35) return rand(trickyCands);
+  // Otherwise avoid recently practiced words
+  const n = Math.min(40, Math.floor(pool.length * 0.6));
+  const rec = new Set(recent.slice(-n));
+  let cands = pool.filter(x => !rec.has(x.w));
+  if (!cands.length) cands = pool.filter(x => x.w !== last);
+  return rand(cands);
+}
+
+/* ===================== SPELLING ROUND ===================== */
+function startLevel(level){
+  state.pool = level === '2' ? WORDS2 : level === '3' ? WORDS3 : WORDS2.concat(WORDS3);
+  newRound();
+}
+function renderTries(){
+  const left = 3 - state.tries;
+  $('tries').innerHTML = state.practice ? '✏️' :
+    [0, 1, 2].map(i => `<span class="${i < left ? '' : 'used'}">✏️</span>`).join('');
+}
+function newRound(){
+  const c = pickWord();
+  state.current = c; state.tries = 0; state.practice = false; state.phase = 'spell';
+  recent.push(c.w); if (recent.length > 80) recent = recent.slice(-80); store.set('recent', recent);
+  const inp = $('answer');
+  inp.value = ''; inp.disabled = false;
+  $('feedback').textContent = ''; $('feedback').className = 'feedback';
+  $('reveal').innerHTML = '';
+  $('toScramble').classList.add('hidden');
+  $('checkBtn').classList.remove('hidden');
+  renderTries();
+  showScreen('spell');
+  inp.focus();
+  sayWord();
+}
+// Words that sound like another word (there/their, right/write...).
+// For these only, the sentence is read as a hint so he knows which one is meant.
+const SOUND_ALIKE = new Set(['there','their','where','here','which','right','write','two','too','one',
+  'new','knew','know','read','buy','high','four','fourth','eight','ate','hour','our','whose','piece',
+  'whole','its','eye','made','night','great','way','some','would','be','through','heard','weather']);
+
+function sayWord(rate){
+  const c = state.current;
+  const pause = rate ? 1600 : 1200;   // a little longer pause in slow mode
+  if (SOUND_ALIKE.has(c.w)) say([c.w, pause, c.s, pause, c.w], rate);
+  else say([c.w, pause, c.w], rate);
+}
+function showDiff(typed, target){
+  // Longest common subsequence: target letters he got (in order) are green, others highlighted
+  const a = typed, b = target, m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--)
+    dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const ok = new Array(n).fill(false);
+  let i = 0, j = 0;
+  while (i < m && j < n){
+    if (a[i] === b[j]){ ok[j] = true; i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  $('reveal').innerHTML = b.split('').map((ch, k) =>
+    `<span class="tile ${ok[k] ? 'ok' : 'fix'}">${ch === "'" ? '’' : ch}</span>`).join('');
+}
+function addMiss(w){
+  const t = tricky[w] || { misses: 0, need: 2 };
+  t.misses++; t.need = 2; tricky[w] = t; store.set('tricky', tricky);
+}
+function firstTryRight(w){
+  if (!tricky[w]) return;
+  tricky[w].need--;
+  if (tricky[w].need <= 0) delete tricky[w];
+  store.set('tricky', tricky);
+}
+function finishSpelling(){
+  state.phase = 'spellDone';
+  state.done++; $('done').textContent = state.done;
+  const inp = $('answer'); inp.disabled = true; inp.blur();
+  $('checkBtn').classList.add('hidden');
+  $('toScramble').classList.remove('hidden');
+}
+function check(){
+  if (state.phase !== 'spell') return;
+  const inp = $('answer');
+  const typed = norm(inp.value);
+  if (!typed){ inp.focus(); return; }
+  const c = state.current, target = norm(c.w);
+  const fb = $('feedback');
+
+  if (state.practice){
+    if (typed === target){
+      const p = rand(PRACTICE_OK);
+      setFeedback(fb, '🎉 ' + p, 'good');
+      say(p);
+      confetti(16);
+      finishSpelling();
+    } else {
+      setFeedback(fb, '👀 Look at the letters and try again!', 'try');
+      say('Look at the letters and try again.');
+      inp.value = ''; inp.focus();
+    }
+    return;
+  }
+
+  if (typed === target){
+    if (state.tries === 0) firstTryRight(c.w);
+    const p = rand(PRAISE);
+    setFeedback(fb, '🌟 ' + p, 'good');
+    say(p);
+    confetti(36);
+    bumpStars();
+    showDiff(target, target);
+    finishSpelling();
+    return;
+  }
+
+  state.tries++;
+  if (state.tries === 1) addMiss(c.w);
+  if (state.tries < 3){
+    const e = rand(ENCOURAGE);
+    setFeedback(fb, '💪 ' + e, 'try');
+    if (state.tries === 2) say([e, 800, c.s, 1200, c.w]);   // 2nd miss: give the sentence as a hint
+    else say([e, 800, c.w]);
+    inp.value = ''; inp.focus();
+  } else {
+    state.practice = true;
+    showDiff(typed, target);
+    setFeedback(fb, '👇 Here is how to spell it. Now you type it!', 'try');
+    say(['Good try! Here is how we spell ' + c.w + '.', letters(c.w), 'Now you type it!']);
+    inp.value = ''; inp.focus();
+  }
+  renderTries();
+}
+
+/* ===================== SENTENCE SCRAMBLE ===================== */
+function startScramble(){
+  const c = state.current;
+  // Hide the ending . ? ! so it doesn't give away the last word; it is added back when solved
+  const m = c.s.match(/^(.*?)([.!?]+)$/);
+  state.endPunct = m ? m[2] : '';
+  const tokens = (m ? m[1] : c.s).split(/\s+/).filter(Boolean);
+  state.target = tokens;
+  let order;
+  let guard = 0;
+  do { order = shuffle(tokens.map((t, i) => i)); guard++; }
+  while (tokens.length > 1 && guard < 50 && order.every((idx, k) => tokens[idx] === tokens[k]));
+  state.items = order.map((idx, k) => ({ id: k, t: tokens[idx], color: 'c' + (k % 8) }));
+  state.built = [];
+  state.phase = 'scramble';
+  $('sfeedback').textContent = ''; $('sfeedback').className = 'feedback';
+  $('nextBtn').classList.add('hidden');
+  $('built').classList.remove('solved');
+  renderScramble();
+  showScreen('scramble');
+  if (synth) synth.cancel();
+}
+function renderScramble(wrongFrom){
+  const built = $('built'), pool = $('pool');
+  built.innerHTML = ''; pool.innerHTML = '';
+  state.built.forEach((id, pos) => {
+    const it = state.items[id];
+    const b = document.createElement('button');
+    b.className = 'bubble ' + it.color + (wrongFrom != null && pos >= wrongFrom ? ' wrong' : '');
+    b.textContent = it.t;
+    b.onclick = () => { if (state.phase !== 'scramble') return; state.built.splice(pos, 1); renderScramble(); };
+    built.appendChild(b);
+  });
+  for (let k = state.built.length; k < state.items.length; k++){
+    const s = document.createElement('span'); s.className = 'slot'; built.appendChild(s);
+  }
+  state.items.forEach(it => {
+    const b = document.createElement('button');
+    const used = state.built.includes(it.id);
+    b.className = 'bubble ' + it.color + (used ? ' ghost' : '');
+    b.textContent = it.t;
+    b.onclick = () => {
+      if (state.phase !== 'scramble' || used) return;
+      state.built.push(it.id);
+      say(it.t.replace(/[.,!?]/g, ''), settings.rate);
+      renderScramble();
+      if (state.built.length === state.items.length) checkSentence();
+    };
+    pool.appendChild(b);
+  });
+}
+function checkSentence(){
+  const words = state.built.map(id => state.items[id].t);
+  const firstWrong = words.findIndex((w, k) => w !== state.target[k]);
+  const fb = $('sfeedback');
+  if (firstWrong === -1){
+    state.phase = 'scrDone';
+    $('built').classList.add('solved');
+    if (state.endPunct){
+      const p = document.createElement('span');
+      p.className = 'endpunct'; p.textContent = state.endPunct;
+      $('built').appendChild(p);
+    }
+    const p = rand(SENTENCE_PRAISE);
+    setFeedback(fb, '🎉 ' + p, 'good');
+    say([p, state.current.s]);
+    confetti(30);
+    bumpStars();
+    $('nextBtn').classList.remove('hidden');
+  } else {
+    setFeedback(fb, '🤔 Almost! Try again.', 'try');
+    say('Almost! Try again.');
+    renderScramble(firstWrong);
+    state.phase = 'scrWait';
+    setTimeout(() => {           // send the out-of-order words back; keep the right start
+      state.built = state.built.slice(0, firstWrong);
+      state.phase = 'scramble';
+      renderScramble();
+    }, 1300);
+  }
+}
+
+/* ===================== CONFETTI ===================== */
+function confetti(count){
+  const em = ['⭐', '🌟', '✨', '🎉', '💛', '🎈', '💜'];
+  for (let i = 0; i < count; i++){
+    const s = document.createElement('span');
+    s.className = 'conf';
+    s.textContent = rand(em);
+    s.style.left = (Math.random() * 100) + 'vw';
+    s.style.fontSize = (20 + Math.random() * 26) + 'px';
+    s.style.animationDuration = (1.6 + Math.random() * 1.4) + 's';
+    s.style.animationDelay = (Math.random() * 0.35) + 's';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 3600);
+  }
+}
+
+/* ===================== PARENT CORNER ===================== */
+function fillVoiceSelect(){
+  const sel = $('voiceSel');
+  const auto = pickVoiceAutoName();
+  sel.innerHTML = `<option value="">Automatic${auto ? ' (' + auto + ')' : ''}</option>` +
+    voices.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} — ${v.lang}</option>`).join('');
+  sel.value = voices.some(v => v.name === settings.voice) ? settings.voice : '';
+}
+function pickVoiceAutoName(){ const keep = settings.voice; settings.voice = ''; const v = pickVoice(); settings.voice = keep; return v ? v.name : ''; }
+function renderParent(){
+  const entries = Object.entries(tricky).sort((a, b) => b[1].misses - a[1].misses);
+  $('trickyList').innerHTML = entries.length
+    ? entries.map(([w, t]) => `<span class="chip">${w} <small>missed ${t.misses}×</small></span>`).join('')
+    : '<span class="muted">No tricky words yet. 🎉</span>';
+  $('sessionInfo').textContent = `This session: ${state.stars} stars, ${state.done} words practiced. ` +
+    `Word bank: ${WORDS2.length} 2nd-grade + ${WORDS3.length} 3rd-grade words.`;
+  $('rate').value = settings.rate;
+  $('rateVal').textContent = settings.rate.toFixed(2) + '×';
+  fillVoiceSelect();
+}
+function openParent(){ renderParent(); $('parent').classList.remove('hidden'); }
+function closeParent(){ $('parent').classList.add('hidden'); if (state.phase === 'spell') $('answer').focus(); }
+
+/* ===================== EVENTS ===================== */
+document.querySelectorAll('[data-level]').forEach(b => b.addEventListener('click', () => startLevel(b.dataset.level)));
+$('hearBtn').onclick = () => { sayWord(); $('answer').focus(); };
+$('slowBtn').onclick = () => { sayWord(0.5); $('answer').focus(); };
+$('sentenceBtn').onclick = () => { const c = state.current; say([c.s, 1200, c.w]); if (state.phase === 'spell') $('answer').focus(); };
+$('checkBtn').onclick = check;
+$('toScramble').onclick = startScramble;
+$('hearSentence').onclick = () => say(state.current.s);
+$('nextBtn').onclick = newRound;
+$('homeBtn').onclick = () => { if (synth) synth.cancel(); state.phase = 'start'; showScreen('start'); };
+$('gearBtn').onclick = openParent;
+$('closeParent').onclick = closeParent;
+$('parent').addEventListener('click', e => { if (e.target.id === 'parent') closeParent(); });
+$('voiceSel').onchange = e => { settings.voice = e.target.value; store.set('settings', settings); };
+$('testVoice').onclick = () => say('Hi! Let\'s practice spelling together.');
+$('rate').oninput = e => { settings.rate = parseFloat(e.target.value); $('rateVal').textContent = settings.rate.toFixed(2) + '×'; store.set('settings', settings); };
+$('resetBtn').onclick = () => {
+  if (!confirm('Reset all progress? This clears the tricky words list and recent-word history.')) return;
+  tricky = {}; recent = []; store.set('tricky', tricky); store.set('recent', recent);
+  state.stars = 0; state.done = 0; $('stars').textContent = 0; $('done').textContent = 0;
+  renderParent();
+};
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (!$('parent').classList.contains('hidden')) return;
+  if (e.target.tagName === 'BUTTON') return;   // let the focused button handle it
+  if (state.phase === 'spell'){ e.preventDefault(); check(); }
+  else if (state.phase === 'spellDone'){ e.preventDefault(); startScramble(); }
+  else if (state.phase === 'scrDone'){ e.preventDefault(); newRound(); }
+});
+
+if (synth){
+  loadVoices();
+  if ('onvoiceschanged' in synth) synth.onvoiceschanged = loadVoices;
+} else {
+  $('noSpeech').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
